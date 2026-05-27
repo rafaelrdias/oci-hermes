@@ -1,0 +1,19 @@
+{
+  "name": "@rafaeldias/hermes-oci-responses-grok-web",
+  "version": "0.1.7",
+  "type": "module",
+  "private": true,
+  "files": [
+    "index.js",
+    "openclaw.plugin.json",
+    "package.json"
+  ],
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "providers": [
+      "oci-responses-grok-web"
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional local tooling. The app and unit tests can run without these.
+ruff>=0.8,<1.0

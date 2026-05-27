@@ -1,0 +1,151 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+packages:
+  - firewalld
+  - git
+  - gzip
+  - nginx
+  - policycoreutils-python-utils
+  - python3
+  - python3-pip
+  - python3-setuptools
+  - tar
+
+write_files:
+  - path: /etc/hermes-demo-ui/app.env
+    owner: root:root
+    permissions: "0600"
+    content: |
+      APP_NAME=Hermes Demo Console
+      PUBLIC_BASE_URL=${public_base_url}
+      OPENCLAW_AGENT_MODE=${agent_mode}
+      OPENCLAW_AGENT_DISPLAY_NAME=Hermes
+      OPENCLAW_HTTP_URL=${agent_http_url}
+      OPENCLAW_HTTP_FORMAT=generic
+      OPENCLAW_MODEL=openclaw/main
+      OPENCLAW_ALLOW_REMOTE_HTTP=${allow_remote_agent_http}
+      OPENCLAW_CLI_AGENT_ID=hermes
+      OPENCLAW_WORKSPACE_DIR=/home/opc/.openclaw/workspace-hermes
+      AUTH_COOKIE_NAME=hermes_ui_session
+      OPENCLAW_ENABLE_COMMAND=false
+      AGENT_TIMEOUT_SECONDS=45
+      MAX_MESSAGE_CHARS=4000
+      RATE_LIMIT_PER_MINUTE=60
+      ALLOWED_ORIGINS=${public_base_url}
+      OCI_GUARDRAILS_ENABLED=${guardrails_enabled}
+      OCI_GUARDRAILS_MODE=${guardrails_mode}
+      OCI_GUARDRAILS_STAGES=${guardrails_stages}
+      OCI_GUARDRAILS_AUTH=instance_principal
+      OCI_GUARDRAILS_COMPARTMENT_OCID=${guardrails_compartment}
+      OCI_GUARDRAILS_REGION=${guardrails_region}
+      OCI_GUARDRAILS_SERVICE_ENDPOINT=${guardrails_endpoint}
+      OCI_GUARDRAILS_LANGUAGE_CODE=${guardrails_language}
+      OCI_GUARDRAILS_FAIL_CLOSED=${guardrails_fail_closed}
+      OCI_GUARDRAILS_TIMEOUT_SECONDS=20
+      OCI_GUARDRAILS_ENABLE_CONTENT_MODERATION=true
+      OCI_GUARDRAILS_CONTENT_CATEGORIES=OVERALL,BLOCKLIST
+      OCI_GUARDRAILS_ENABLE_PROMPT_INJECTION=true
+      OCI_GUARDRAILS_ENABLE_PII=${guardrails_enable_pii}
+      OCI_GUARDRAILS_PII_TYPES=PERSON,EMAIL,TELEPHONE_NUMBER
+
+  - path: /etc/systemd/system/hermes-demo-ui.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Hermes Demo UI
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=simple
+      User=hermesui
+      Group=hermesui
+      WorkingDirectory=/opt/hermes-demo-ui
+      EnvironmentFile=/etc/hermes-demo-ui/app.env
+      Environment=PYTHONDONTWRITEBYTECODE=1
+      ExecStart=/opt/hermes-demo-ui/.venv/bin/python -m app.server --host 127.0.0.1 --port 8000
+      Restart=on-failure
+      RestartSec=3
+      NoNewPrivileges=true
+      CapabilityBoundingSet=
+      PrivateDevices=true
+      PrivateTmp=true
+      ProtectSystem=strict
+      ProtectHome=true
+      ProtectControlGroups=true
+      ProtectKernelModules=true
+      ProtectKernelTunables=true
+      ReadWritePaths=/opt/hermes-demo-ui
+      RestrictSUIDSGID=true
+      RestrictRealtime=true
+      SystemCallArchitectures=native
+      LockPersonality=true
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/nginx/conf.d/hermes-demo-ui.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      server {
+        listen 80;
+        server_name _;
+        server_tokens off;
+        client_max_body_size 1m;
+
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+
+        if ($request_method !~ ^(GET|POST|HEAD)$) {
+          return 405;
+        }
+
+        location / {
+          proxy_pass http://127.0.0.1:8000;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_read_timeout 120s;
+        }
+      }
+
+runcmd:
+  - systemctl enable --now firewalld
+  - firewall-cmd --permanent --add-service=http
+  - firewall-cmd --reload
+  - useradd --system --create-home --home-dir /opt/hermes-demo-ui --shell /sbin/nologin hermesui || true
+  - mkdir -p /opt/hermes-demo-ui
+  - chown -R hermesui:hermesui /opt/hermes-demo-ui
+  - |
+    set -euo pipefail
+    APP_DIR=/opt/hermes-demo-ui
+    SOURCE_MODE="${app_source_mode}"
+    if [ "$SOURCE_MODE" = "git" ]; then
+      rm -rf "$APP_DIR"/*
+      sudo -u hermesui git clone --depth 1 "${app_repo_url}" "$APP_DIR"
+    elif [ "$SOURCE_MODE" = "archive" ]; then
+      curl -fsSL "${app_archive_url}" -o /tmp/hermes-demo-ui.tar.gz
+      rm -rf "$APP_DIR"/*
+      tar -xzf /tmp/hermes-demo-ui.tar.gz -C "$APP_DIR" --strip-components=1
+      chown -R hermesui:hermesui "$APP_DIR"
+    else
+      printf '%s\n' "Application source not provided. Upload the app into /opt/hermes-demo-ui, then run systemctl enable --now hermes-demo-ui." > "$APP_DIR/README.deploy"
+      chown hermesui:hermesui "$APP_DIR/README.deploy"
+      exit 0
+    fi
+    sudo -u hermesui /usr/bin/python3 -m venv "$APP_DIR/.venv"
+    sudo -u hermesui "$APP_DIR/.venv/bin/python" -m pip install --upgrade pip wheel
+    if [ -f "$APP_DIR/requirements-prod.txt" ]; then
+      sudo -u hermesui "$APP_DIR/.venv/bin/python" -m pip install --requirement "$APP_DIR/requirements-prod.txt"
+    fi
+    setsebool -P httpd_can_network_connect 1
+    systemctl daemon-reload
+    systemctl enable --now hermes-demo-ui
+    systemctl enable --now nginx

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hermes Demo Console</title>
+    <link rel="stylesheet" href="static/styles.css" />
+  </head>
+  <body>
+    <main class="auth-gate" id="authGate">
+      <section class="auth-panel" id="loginPanel">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">OC</div>
+          <div>
+            <strong>OpenClaw</strong>
+            <span>Demo Console</span>
+          </div>
+        </div>
+        <div>
+          <p class="micro-label">Acesso seguro</p>
+          <h1>Entrar no Hermes</h1>
+        </div>
+        <form class="auth-form" id="loginForm">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" name="email" type="email" autocomplete="username" required />
+          <label for="loginPassword">Senha</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required />
+          <button class="primary-button" type="submit">Entrar</button>
+          <p class="form-status" id="loginStatus" role="status"></p>
+        </form>
+      </section>
+
+      <section class="auth-panel" id="passwordPanel" hidden>
+        <div>
+          <p class="micro-label">Primeiro acesso</p>
+          <h1>Trocar senha</h1>
+        </div>
+        <form class="auth-form" id="passwordForm">
+          <label for="currentPassword">Senha atual</label>
+          <input id="currentPassword" name="current_password" type="password" autocomplete="current-password" required />
+          <label for="newPassword">Nova senha</label>
+          <input id="newPassword" name="new_password" type="password" autocomplete="new-password" minlength="10" required />
+          <label for="confirmPassword">Confirmar nova senha</label>
+          <input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="10" required />
+          <button class="primary-button" type="submit">Atualizar senha</button>
+          <p class="form-status" id="passwordStatus" role="status"></p>
+        </form>
+      </section>
+    </main>
+
+    <div class="app-shell" id="appShell" hidden>
+      <aside class="sidebar" aria-label="Identidade da demo">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">OC</div>
+          <div>
+            <strong>OpenClaw</strong>
+            <span>Demo Console</span>
+          </div>
+        </div>
+
+        <div class="sidebar-card">
+          <span class="status-dot"></span>
+          <div>
+            <strong>Agente</strong>
+            <span id="sidebarMode">iniciando</span>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Navegação principal">
+          <button class="sidebar-button is-active" data-view="chat" type="button">Chat</button>
+          <button class="sidebar-button" data-view="users" type="button" hidden>Usuários</button>
+          <button class="sidebar-button" data-view="settings" type="button" hidden>Configurações</button>
+        </nav>
+
+        <button class="sidebar-button" id="logoutButton" type="button">Sair</button>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="micro-label">Hermes Demo</p>
+            <h1>Console de demonstração</h1>
+          </div>
+          <div class="topbar-actions">
+            <div class="health-pill" id="healthPill">
+              <span class="status-dot"></span>
+              <span>iniciando</span>
+            </div>
+            <button class="icon-button is-active" id="audioReplyButton" type="button" title="Resposta por áudio" aria-label="Alternar resposta por áudio" aria-pressed="true">
+              <span class="icon" data-icon="volume2"></span>
+            </button>
+            <button class="icon-button" id="themeButton" type="button" title="Alternar tema" aria-label="Alternar tema">
+              <span class="icon" data-icon="moon"></span>
+            </button>
+          </div>
+        </header>
+
+        <section class="content-grid" id="chatContent">
+          <section class="conversation-panel" aria-label="Conversa com agente">
+            <div class="panel-header">
+              <div>
+                <h2>Interação</h2>
+                <span id="sessionLabel">nova sessão</span>
+              </div>
+              <button class="text-button" id="clearButton" type="button">Limpar</button>
+            </div>
+
+            <div class="metric-row" aria-label="Métricas da execução">
+              <div class="metric">
+                <span>Latência</span>
+                <strong id="latencyMetric">0 ms</strong>
+              </div>
+              <div class="metric">
+                <span>Tokens</span>
+                <strong id="tokenMetric">0</strong>
+              </div>
+              <div class="metric">
+                <span>Custo</span>
+                <strong id="costMetric">0</strong>
+              </div>
+              <div class="metric">
+                <span>Safety</span>
+                <strong id="safetyMetric">demo</strong>
+              </div>
+            </div>
+
+            <div class="message-stream" id="messageStream" aria-live="polite"></div>
+
+            <form class="composer" id="composer">
+              <label for="promptInput">Prompt</label>
+              <textarea id="promptInput" name="prompt" rows="4" maxlength="4000" autocomplete="off" spellcheck="true">Prepare uma resposta executiva para um cliente que quer entender como este agente se conecta a sistemas internos com rastreabilidade e controle de segurança.</textarea>
+
+              <div class="audio-capture" id="audioCapture">
+                <button class="icon-button" id="recordButton" type="button" title="Gravar áudio" aria-label="Gravar áudio">
+                  <span class="icon" data-icon="mic"></span>
+                </button>
+                <div class="audio-state">
+                  <strong id="audioStatus">sem áudio</strong>
+                  <span id="audioHint">microfone disponível em HTTPS</span>
+                </div>
+                <audio id="audioPreview" controls hidden></audio>
+                <button class="icon-button" id="discardAudioButton" type="button" title="Remover áudio" aria-label="Remover áudio" hidden>
+                  <span class="icon" data-icon="x"></span>
+                </button>
+              </div>
+
+              <div class="composer-actions">
+                <span id="charCounter">0 / 4000</span>
+                <button class="primary-button" type="submit">
+                  <span class="icon" data-icon="send"></span>
+                  Executar agente
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <aside class="control-panel" aria-label="Configuração do agente">
+            <div class="panel-header">
+              <div>
+                <h2>Agente</h2>
+                <span id="adapterState">carregando</span>
+              </div>
+              <div class="mini-status">server-side</div>
+            </div>
+
+            <div class="status-list">
+              <div class="status-item">
+                <span>Modelo</span>
+                <strong id="modelState">carregando</strong>
+              </div>
+              <div class="status-item">
+                <span>Entrada áudio</span>
+                <strong id="audioState">carregando</strong>
+              </div>
+              <div class="status-item">
+                <span>Guardrails</span>
+                <strong id="guardrailState">carregando</strong>
+              </div>
+            </div>
+
+            <div class="control-block split">
+              <label for="temperatureControl">Temperatura</label>
+              <output id="temperatureOutput">0.2</output>
+              <input id="temperatureControl" type="range" min="0" max="1" step="0.1" value="0.2" />
+            </div>
+          </aside>
+        </section>
+
+        <section class="trace-panel" id="tracePanel" aria-label="Observabilidade">
+          <div class="panel-header compact">
+            <div>
+              <h2>Trace</h2>
+              <span>policy gates, tools, runtime</span>
+            </div>
+            <div class="trace-count" id="traceCount">0 eventos</div>
+          </div>
+          <div class="trace-table" id="traceTable"></div>
+        </section>
+
+        <section class="management-screen" id="usersScreen" hidden aria-label="Administração de usuários">
+          <div class="panel-header">
+            <div>
+              <h2>Usuários</h2>
+              <span id="emailDeliveryState">email verificando</span>
+            </div>
+          </div>
+          <form class="user-create-form" id="userCreateForm">
+            <input id="newUserEmail" type="email" placeholder="email@empresa.com" autocomplete="off" required />
+            <input id="newUserName" type="text" placeholder="Nome" autocomplete="off" maxlength="80" />
+            <select id="newUserRole" aria-label="Perfil do novo usuário">
+              <option value="user">user</option>
+              <option value="admin">admin</option>
+            </select>
+            <button class="text-button" type="submit">Criar usuário</button>
+          </form>
+          <div class="user-list" id="userList"></div>
+          <p class="form-status" id="userAdminStatus" role="status"></p>
+        </section>
+
+        <section class="management-screen" id="settingsScreen" hidden aria-label="Configurações">
+          <div class="panel-header">
+            <div>
+              <h2>Configurações</h2>
+              <span>email transacional para senhas provisórias</span>
+            </div>
+          </div>
+          <form class="settings-form" id="emailConfigForm">
+            <label for="smtpHost">SMTP host</label>
+            <input id="smtpHost" type="text" autocomplete="off" placeholder="smtp.example.com" />
+            <label for="smtpPort">Porta</label>
+            <input id="smtpPort" type="number" min="1" max="65535" value="587" />
+            <label for="smtpFrom">Remetente</label>
+            <input id="smtpFrom" type="email" autocomplete="off" placeholder="hermes@empresa.com" />
+            <label for="smtpUsername">Usuário SMTP</label>
+            <input id="smtpUsername" type="text" autocomplete="off" />
+            <label for="smtpPassword">Senha SMTP</label>
+            <input id="smtpPassword" type="password" autocomplete="new-password" placeholder="manter senha atual" />
+            <div class="settings-checks">
+              <label class="check-control"><input id="smtpStarttls" type="checkbox" checked /> STARTTLS</label>
+              <label class="check-control"><input id="smtpSsl" type="checkbox" /> SSL</label>
+              <label class="check-control"><input id="smtpClearPassword" type="checkbox" /> limpar senha salva</label>
+            </div>
+            <label for="smtpTimeout">Timeout</label>
+            <input id="smtpTimeout" type="number" min="1" max="60" value="10" />
+            <div class="settings-actions">
+              <button class="text-button" id="testEmailConfigButton" type="button">Testar conexão</button>
+              <button class="primary-button" type="submit">Salvar configurações</button>
+            </div>
+            <p class="form-status" id="emailConfigStatus" role="status"></p>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script src="static/app.js" defer></script>
+  </body>
+</html>

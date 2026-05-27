@@ -1,0 +1,29 @@
+region              = "us-chicago-1"
+compartment_ocid    = "ocid1.compartment.oc1..example"
+prefix              = "hermes-trial"
+ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample hermes-trial"
+
+# Prefer your public IP with /32.
+ssh_allowed_cidr = "0.0.0.0/0"
+
+# Adjust for trial availability in your region.
+instance_shape         = "VM.Standard.E5.Flex"
+instance_ocpus         = 2
+instance_memory_in_gbs = 16
+boot_volume_size_gbs   = 80
+
+gateway_port        = 18789
+openclaw_npm_version = "latest"
+oci_responses_region       = "us-chicago-1"
+oci_responses_project_ocid = ""
+openai_base_url            = ""
+
+grok_model_id   = "xai.grok-4-1-fast-reasoning"
+gptoss_model_id = "custom-inference-generativeai-us-chicago-1-oci-oraclecloud-com/openai.gpt-oss-120b"
+
+web_search_provider    = "duckduckgo"
+web_search_max_results = 5
+duckduckgo_region      = "br-pt"
+duckduckgo_safe_search = "moderate"
+
+install_nginx = true

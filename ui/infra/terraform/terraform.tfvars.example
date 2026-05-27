@@ -1,0 +1,26 @@
+tenancy_ocid = "ocid1.tenancy.oc1..example"
+region       = "sa-saopaulo-1"
+
+# Use an existing compartment, or set create_compartment=true.
+compartment_ocid = "ocid1.compartment.oc1..example"
+
+ssh_public_key   = "ssh-rsa AAAA..."
+ssh_allowed_cidr = "203.0.113.10/32"
+allowed_http_cidrs = [
+  "203.0.113.10/32"
+]
+
+agent_mode              = "mock"
+allow_remote_agent_http = false
+
+# Production guardrail posture. The instance uses Instance Principal auth.
+guardrails_enabled       = true
+guardrails_mode          = "block"
+guardrails_stages        = "input,output"
+guardrails_language_code = "pt-BR"
+guardrails_fail_closed   = true
+guardrails_enable_pii    = false
+
+# For a production source bundle:
+# app_source_mode = "archive"
+# app_archive_url = "https://objectstorage.<region>.oraclecloud.com/n/<namespace>/b/<bucket>/o/hermes-demo-ui.tar.gz"
