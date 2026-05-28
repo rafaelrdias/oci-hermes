@@ -83,19 +83,19 @@ class Settings:
     audio_response_enabled: bool = True
     audio_response_format: str = "wav"
     audio_response_voice: str = "alloy"
-    openclaw_cli_helper: Optional[str] = None
-    openclaw_cli_agent_id: str = "hermes"
-    openclaw_cli_use_sudo: bool = True
-    openclaw_cli_timeout_seconds: float = 180.0
-    openclaw_stt_timeout_seconds: float = 120.0
-    openclaw_browser_demo_enabled: bool = True
-    openclaw_browser_session_id: str = "browser-demo"
-    openclaw_browser_display_name: str = "Browser Demo"
-    openclaw_browser_channel: str = "webchat"
-    openclaw_browser_target: str = "browser-demo"
-    openclaw_browser_account_id: str = "browser-demo"
-    openclaw_session_store_path: Optional[str] = None
-    openclaw_workspace_dir: Optional[str] = None
+    hermes_cli_helper: Optional[str] = None
+    hermes_cli_agent_id: str = "hermes"
+    hermes_cli_use_sudo: bool = True
+    hermes_cli_timeout_seconds: float = 180.0
+    hermes_stt_timeout_seconds: float = 120.0
+    hermes_browser_demo_enabled: bool = True
+    hermes_browser_session_id: str = "browser-demo"
+    hermes_browser_display_name: str = "Browser Demo"
+    hermes_browser_channel: str = "webchat"
+    hermes_browser_target: str = "browser-demo"
+    hermes_browser_account_id: str = "browser-demo"
+    hermes_session_store_path: Optional[str] = None
+    hermes_workspace_dir: Optional[str] = None
     tts_command: Optional[str] = None
     tts_output_format: str = "opus"
     tts_timeout_seconds: float = 120.0
@@ -121,7 +121,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        mode = os.getenv("OPENCLAW_AGENT_MODE", "mock").strip().lower()
+        mode = os.getenv("HERMES_AGENT_MODE", "mock").strip().lower()
         if mode not in {"mock", "http", "command"}:
             mode = "mock"
 
@@ -138,15 +138,15 @@ class Settings:
         if not guardrails_stages:
             guardrails_stages = ("input", "output")
 
-        http_format = os.getenv("OPENCLAW_HTTP_FORMAT", "generic").strip().lower()
-        if http_format not in {"generic", "openai_chat", "openclaw_cli"}:
+        http_format = os.getenv("HERMES_HTTP_FORMAT", "generic").strip().lower()
+        if http_format not in {"generic", "openai_chat", "hermes_cli"}:
             http_format = "generic"
 
-        audio_response_format = os.getenv("OPENCLAW_AUDIO_RESPONSE_FORMAT", "wav").strip().lower()
+        audio_response_format = os.getenv("HERMES_AUDIO_RESPONSE_FORMAT", "wav").strip().lower()
         if audio_response_format not in {"wav", "mp3"}:
             audio_response_format = "wav"
 
-        tts_output_format = os.getenv("OPENCLAW_TTS_OUTPUT_FORMAT", "opus").strip().lower()
+        tts_output_format = os.getenv("HERMES_TTS_OUTPUT_FORMAT", "opus").strip().lower()
         if tts_output_format not in {"opus", "mp3", "wav"}:
             tts_output_format = "opus"
 
@@ -154,21 +154,22 @@ class Settings:
             app_name=os.getenv("APP_NAME", "Hermes Demo Console"),
             public_base_url=os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8000"),
             agent_mode=mode,
-            agent_http_url=os.getenv("OPENCLAW_HTTP_URL"),
-            agent_http_api_key=os.getenv("OPENCLAW_HTTP_API_KEY"),
+            agent_http_url=os.getenv("HERMES_HTTP_URL"),
+            agent_http_api_key=os.getenv("HERMES_HTTP_API_KEY"),
             agent_http_format=http_format,
-            agent_model=os.getenv("OPENCLAW_MODEL", "openclaw/main"),
-            allow_remote_agent_http=_bool_from_env("OPENCLAW_ALLOW_REMOTE_HTTP", False),
-            agent_command=os.getenv("OPENCLAW_COMMAND"),
-            enable_agent_command=_bool_from_env("OPENCLAW_ENABLE_COMMAND", False),
+            agent_model=os.getenv("HERMES_MODEL", "hermes/main"),
+            allow_remote_agent_http=_bool_from_env("HERMES_ALLOW_REMOTE_HTTP", False),
+            agent_command=os.getenv("HERMES_COMMAND"),
+            enable_agent_command=_bool_from_env("HERMES_ENABLE_COMMAND", False),
             command_env_allowlist=_list_from_env(
-                "OPENCLAW_COMMAND_ENV_ALLOWLIST",
+                "HERMES_COMMAND_ENV_ALLOWLIST",
                 (
                     "PATH",
+                    "PYTHONPATH",
                     "HOME",
                     "LANG",
                     "LC_ALL",
-                    "OPENCLAW_API_KEY",
+                    "HERMES_API_KEY",
                     "OCI_CONFIG_FILE",
                     "OCI_PROFILE",
                 ),
@@ -178,7 +179,7 @@ class Settings:
             rate_limit_per_minute=_int_from_env("RATE_LIMIT_PER_MINUTE", 30, 1, 300),
             allowed_origins=_list_from_env("ALLOWED_ORIGINS", ()),
             log_sensitive_values=_bool_from_env("LOG_SENSITIVE_VALUES", False),
-            agent_display_name=os.getenv("OPENCLAW_AGENT_DISPLAY_NAME", "Hermes").strip() or "Hermes",
+            agent_display_name=os.getenv("HERMES_AGENT_DISPLAY_NAME", "Hermes").strip() or "Hermes",
             oci_guardrails_enabled=_bool_from_env("OCI_GUARDRAILS_ENABLED", False),
             oci_guardrails_mode=guardrails_mode,
             oci_guardrails_stages=guardrails_stages,
@@ -204,29 +205,29 @@ class Settings:
             oci_guardrails_pii_score_threshold=_float_from_env("OCI_GUARDRAILS_PII_SCORE_THRESHOLD", 0.9, 0.0, 1.0),
             audio_input_enabled=_bool_from_env("AUDIO_INPUT_ENABLED", True),
             max_audio_bytes=_int_from_env("MAX_AUDIO_BYTES", 5_000_000, 128_000, 16_000_000),
-            audio_response_enabled=_bool_from_env("OPENCLAW_AUDIO_RESPONSE_ENABLED", True),
+            audio_response_enabled=_bool_from_env("HERMES_AUDIO_RESPONSE_ENABLED", True),
             audio_response_format=audio_response_format,
-            audio_response_voice=os.getenv("OPENCLAW_AUDIO_VOICE", "alloy").strip() or "alloy",
-            openclaw_cli_helper=os.getenv("OPENCLAW_CLI_HELPER") or None,
-            openclaw_cli_agent_id=os.getenv("OPENCLAW_CLI_AGENT_ID", "hermes").strip() or "hermes",
-            openclaw_cli_use_sudo=_bool_from_env("OPENCLAW_CLI_USE_SUDO", True),
-            openclaw_cli_timeout_seconds=_float_from_env("OPENCLAW_CLI_TIMEOUT_SECONDS", 180.0, 1.0, 300.0),
-            openclaw_stt_timeout_seconds=_float_from_env("OPENCLAW_STT_TIMEOUT_SECONDS", 120.0, 1.0, 240.0),
-            openclaw_browser_demo_enabled=_bool_from_env("OPENCLAW_BROWSER_DEMO_ENABLED", True),
-            openclaw_browser_session_id=os.getenv("OPENCLAW_BROWSER_SESSION_ID", "browser-demo").strip() or "browser-demo",
-            openclaw_browser_display_name=os.getenv("OPENCLAW_BROWSER_DISPLAY_NAME", "Browser Demo").strip() or "Browser Demo",
-            openclaw_browser_channel=os.getenv("OPENCLAW_BROWSER_CHANNEL", "webchat").strip().lower() or "webchat",
-            openclaw_browser_target=os.getenv("OPENCLAW_BROWSER_TARGET", "browser-demo").strip() or "browser-demo",
-            openclaw_browser_account_id=os.getenv("OPENCLAW_BROWSER_ACCOUNT_ID", "browser-demo").strip() or "browser-demo",
-            openclaw_session_store_path=os.getenv("OPENCLAW_SESSION_STORE_PATH") or None,
-            openclaw_workspace_dir=os.getenv("OPENCLAW_WORKSPACE_DIR") or None,
-            tts_command=os.getenv("OPENCLAW_TTS_COMMAND") or None,
+            audio_response_voice=os.getenv("HERMES_AUDIO_VOICE", "alloy").strip() or "alloy",
+            hermes_cli_helper=os.getenv("HERMES_CLI_HELPER") or None,
+            hermes_cli_agent_id=os.getenv("HERMES_CLI_AGENT_ID", "hermes").strip() or "hermes",
+            hermes_cli_use_sudo=_bool_from_env("HERMES_CLI_USE_SUDO", True),
+            hermes_cli_timeout_seconds=_float_from_env("HERMES_CLI_TIMEOUT_SECONDS", 180.0, 1.0, 300.0),
+            hermes_stt_timeout_seconds=_float_from_env("HERMES_STT_TIMEOUT_SECONDS", 120.0, 1.0, 240.0),
+            hermes_browser_demo_enabled=_bool_from_env("HERMES_BROWSER_DEMO_ENABLED", True),
+            hermes_browser_session_id=os.getenv("HERMES_BROWSER_SESSION_ID", "browser-demo").strip() or "browser-demo",
+            hermes_browser_display_name=os.getenv("HERMES_BROWSER_DISPLAY_NAME", "Browser Demo").strip() or "Browser Demo",
+            hermes_browser_channel=os.getenv("HERMES_BROWSER_CHANNEL", "webchat").strip().lower() or "webchat",
+            hermes_browser_target=os.getenv("HERMES_BROWSER_TARGET", "browser-demo").strip() or "browser-demo",
+            hermes_browser_account_id=os.getenv("HERMES_BROWSER_ACCOUNT_ID", "browser-demo").strip() or "browser-demo",
+            hermes_session_store_path=os.getenv("HERMES_SESSION_STORE_PATH") or None,
+            hermes_workspace_dir=os.getenv("HERMES_WORKSPACE_DIR") or None,
+            tts_command=os.getenv("HERMES_TTS_COMMAND") or None,
             tts_output_format=tts_output_format,
-            tts_timeout_seconds=_float_from_env("OPENCLAW_TTS_TIMEOUT_SECONDS", 120.0, 1.0, 180.0),
-            tts_max_chars=_int_from_env("OPENCLAW_TTS_MAX_CHARS", 4000, 1, 12000),
+            tts_timeout_seconds=_float_from_env("HERMES_TTS_TIMEOUT_SECONDS", 120.0, 1.0, 180.0),
+            tts_max_chars=_int_from_env("HERMES_TTS_MAX_CHARS", 4000, 1, 12000),
             voice_friendly_text_enabled=_bool_from_env("VOICE_FRIENDLY_TEXT_ENABLED", True),
             auth_enabled=_bool_from_env("AUTH_ENABLED", True),
-            auth_db_path=os.getenv("AUTH_DB_PATH") or str(Path.home() / ".openclaw" / "hermes-ui-auth.sqlite3"),
+            auth_db_path=os.getenv("AUTH_DB_PATH") or str(Path.home() / ".hermes" / "hermes-ui-auth.sqlite3"),
             auth_session_secret=os.getenv("AUTH_SESSION_SECRET", ""),
             auth_session_hours=_int_from_env("AUTH_SESSION_HOURS", 12, 1, 168),
             auth_cookie_name=os.getenv("AUTH_COOKIE_NAME", "hermes_ui_session").strip() or "hermes_ui_session",

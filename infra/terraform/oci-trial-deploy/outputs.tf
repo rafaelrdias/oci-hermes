@@ -4,22 +4,27 @@ output "instance_id" {
 }
 
 output "public_ip" {
-  description = "Public IP assigned to the Hermes VM."
+  description = "Public IP assigned to the Hermes worker."
   value       = oci_core_instance.hermes.public_ip
 }
 
+output "remote_workdir" {
+  description = "Directory used for remote Hermes tasks."
+  value       = var.remote_workdir
+}
+
 output "ssh_command" {
-  description = "SSH command template for the opc user. Replace <private-key-file> with the private key paired with ssh_public_key."
+  description = "SSH command template for the opc user."
   value       = "ssh -i <private-key-file> opc@${oci_core_instance.hermes.public_ip}"
 }
 
 output "ssh_config_alias" {
-  description = "Suggested local SSH host alias for this VM."
+  description = "Suggested local SSH host alias."
   value       = local.ssh_config_alias
 }
 
 output "ssh_config_entry" {
-  description = "Suggested ~/.ssh/config entry. Replace <private-key-file> with the private key paired with ssh_public_key."
+  description = "Suggested ~/.ssh/config entry."
   value       = <<-EOT
 Host ${local.ssh_config_alias}
   HostName ${oci_core_instance.hermes.public_ip}
@@ -31,20 +36,11 @@ Host ${local.ssh_config_alias}
 EOT
 }
 
-output "gateway_url" {
-  description = "Gateway bind address inside the VM."
-  value       = "ws://127.0.0.1:${var.gateway_port}"
-}
-
-output "post_bootstrap_next_steps" {
-  description = "Commands to run after cloud-init finishes."
+output "validation_commands" {
+  description = "Commands to validate the worker."
   value = [
-    "Add ssh_config_entry to ~/.ssh/config, replacing <private-key-file> with your private key path.",
-    "ssh -i <private-key-file> opc@${oci_core_instance.hermes.public_ip}",
-    "sudo tail -f /var/log/cloud-init-output.log",
-    "Follow POST_DEPLOY.md to configure credentials and validate Hermes.",
-    "nano ~/.openclaw/gateway.systemd.env",
-    "openclaw gateway restart",
-    "openclaw agent --agent hermes --message 'Teste o web_search com uma fonte atual.' --json",
+    "ssh ${local.ssh_config_alias} 'mkdir -p ~/hermes-tasks && pwd'",
+    "hermes oci exec --alias ${local.ssh_config_alias} -- 'uname -a'",
+    "hermes oci exec --alias ${local.ssh_config_alias} -- 'hermes-worker-ready'",
   ]
 }

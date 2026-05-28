@@ -489,15 +489,15 @@ class DemoHandler(BaseHTTPRequestHandler):
     @staticmethod
     def _public_config() -> PublicConfig:
         agent_configured = settings.agent_mode == "mock" or bool(
-            settings.agent_http_url or settings.agent_command or settings.openclaw_cli_helper
+            settings.agent_http_url or settings.agent_command or settings.hermes_cli_helper
         )
         return PublicConfig(
             app_name=settings.app_name,
             mode=settings.agent_mode,
             agent_model=settings.agent_model,
             agent_display_name=settings.agent_display_name,
-            browser_session_id=settings.openclaw_browser_session_id if settings.openclaw_browser_demo_enabled else "",
-            browser_display_name=settings.openclaw_browser_display_name if settings.openclaw_browser_demo_enabled else "",
+            browser_session_id=settings.hermes_browser_session_id if settings.hermes_browser_demo_enabled else "",
+            browser_display_name=settings.hermes_browser_display_name if settings.hermes_browser_demo_enabled else "",
             agent_http_format=settings.agent_http_format,
             agent_configured=agent_configured,
             command_enabled=settings.enable_agent_command,
@@ -517,11 +517,11 @@ class DemoHandler(BaseHTTPRequestHandler):
         if settings.agent_mode == "mock":
             return {"ok": True, "mode": "mock", "detail": DemoHandler._connection_detail("Demo mock mode is active.")}
         if settings.agent_mode == "http":
-            if settings.agent_http_format == "openclaw_cli":
+            if settings.agent_http_format == "hermes_cli":
                 return {
-                    "ok": bool(settings.openclaw_cli_helper),
+                    "ok": bool(settings.hermes_cli_helper),
                     "mode": "http",
-                    "detail": DemoHandler._connection_detail("OpenClaw CLI helper is configured server-side."),
+                    "detail": DemoHandler._connection_detail("Hermes CLI helper is configured server-side."),
                 }
             return {
                 "ok": bool(settings.agent_http_url),

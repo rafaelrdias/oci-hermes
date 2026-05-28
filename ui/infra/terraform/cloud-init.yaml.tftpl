@@ -19,16 +19,16 @@ write_files:
     content: |
       APP_NAME=Hermes Demo Console
       PUBLIC_BASE_URL=${public_base_url}
-      OPENCLAW_AGENT_MODE=${agent_mode}
-      OPENCLAW_AGENT_DISPLAY_NAME=Hermes
-      OPENCLAW_HTTP_URL=${agent_http_url}
-      OPENCLAW_HTTP_FORMAT=generic
-      OPENCLAW_MODEL=openclaw/main
-      OPENCLAW_ALLOW_REMOTE_HTTP=${allow_remote_agent_http}
-      OPENCLAW_CLI_AGENT_ID=hermes
-      OPENCLAW_WORKSPACE_DIR=/home/opc/.openclaw/workspace-hermes
+      HERMES_AGENT_MODE=${agent_mode}
+      HERMES_AGENT_DISPLAY_NAME=Hermes
+      HERMES_HTTP_URL=${agent_http_url}
+      HERMES_HTTP_FORMAT=generic
+      HERMES_MODEL=hermes/main
+      HERMES_ALLOW_REMOTE_HTTP=${allow_remote_agent_http}
+      HERMES_CLI_AGENT_ID=hermes
+      HERMES_WORKSPACE_DIR=/home/opc/.hermes/workspace-hermes
       AUTH_COOKIE_NAME=hermes_ui_session
-      OPENCLAW_ENABLE_COMMAND=false
+      HERMES_ENABLE_COMMAND=false
       AGENT_TIMEOUT_SECONDS=45
       MAX_MESSAGE_CHARS=4000
       RATE_LIMIT_PER_MINUTE=60

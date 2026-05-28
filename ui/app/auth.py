@@ -36,10 +36,10 @@ COMMON_PASSWORDS = {
     "admin",
     "admin123",
     "oracle123",
-    "rafa1313",
+    "strong1313",
 }
-LEGACY_ADMIN_EMAIL = "raafel.dias@oracle.com"
-DEFAULT_ADMIN_EMAIL = "rafael.dias@oracle.com"
+LEGACY_ADMIN_EMAIL = "legacy-admin@example.com"
+DEFAULT_ADMIN_EMAIL = "admin@example.com"
 SMTP_CONFIG_KEY = "smtp_config"
 
 

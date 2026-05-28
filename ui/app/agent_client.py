@@ -24,8 +24,8 @@ from .security import SecurityError, redact_sensitive, validate_agent_url
 
 
 TTS_MARKER_RE = re.compile(r"\[\[tts:(.*?)\]\]", re.IGNORECASE | re.DOTALL)
-OPENCLAW_SESSION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
-OPENCLAW_TOOL_ARTIFACT_KEYS = frozenset(
+HERMES_SESSION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
+HERMES_TOOL_ARTIFACT_KEYS = frozenset(
     {
         "exitCode",
         "exitId",
@@ -36,7 +36,7 @@ OPENCLAW_TOOL_ARTIFACT_KEYS = frozenset(
         "stdout",
     }
 )
-OPENCLAW_INTERNAL_TEXT_RE = re.compile(
+HERMES_INTERNAL_TEXT_RE = re.compile(
     r"(?:^|\n)\s*(?:listing shows|let's |the file appears|search for|thus answer|provide concise answer)",
     re.IGNORECASE,
 )
@@ -483,7 +483,7 @@ def _mock_answer(request: ChatRequest) -> str:
     scenario = request.scenario_id or "customer-demo"
     audio_note = "\nAudio input: received by the demo UI." if request.audio else ""
     return (
-        "Demo response from the OpenClaw adapter.\n\n"
+        "Demo response from the Hermes adapter.\n\n"
         f"Scenario: {scenario}\n"
         "Recommended flow:\n"
         "1. Confirm the customer goal and required system boundary.\n"
@@ -504,7 +504,7 @@ def _command_env(settings: Settings) -> Dict[str, str]:
 
 def _run_http_agent(settings: Settings, request: ChatRequest, session_id: str) -> ChatResponse:
     if not settings.agent_http_url:
-        raise SecurityError("OPENCLAW_HTTP_URL is required for HTTP mode.")
+        raise SecurityError("HERMES_HTTP_URL is required for HTTP mode.")
     url = validate_agent_url(settings.agent_http_url, settings.allow_remote_agent_http)
     started = time.perf_counter()
     headers = {"Accept": "application/json", "Content-Type": "application/json"}
@@ -542,7 +542,7 @@ def _run_http_agent(settings: Settings, request: ChatRequest, session_id: str) -
     usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
     trace = [
         TraceEvent(label="Policy gate", status="pass", detail="Server-side URL policy accepted the configured endpoint."),
-        TraceEvent(label="OpenClaw HTTP", status="pass", detail="Agent endpoint returned a response.", duration_ms=elapsed_ms),
+        TraceEvent(label="Hermes HTTP", status="pass", detail="Agent endpoint returned a response.", duration_ms=elapsed_ms),
     ]
     answer = _apply_voice_friendly_answer(settings, _normalize_answer(payload), trace)
     return ChatResponse(
@@ -673,7 +673,7 @@ def _extract_response_audio(payload: Any) -> Optional[AudioOutput]:
     if not mime_type:
         mime_type = _audio_mime_from_format(str(audio.get("format") or "wav"))
     transcript = str(audio.get("transcript") or "").strip()
-    return AudioOutput(mime_type=mime_type, data=data.strip(), source="openclaw-chat", transcript=transcript)
+    return AudioOutput(mime_type=mime_type, data=data.strip(), source="hermes-chat", transcript=transcript)
 
 
 def _tts_text_from_payload(payload: Any, answer: str) -> str:
@@ -686,13 +686,13 @@ def _tts_text_from_payload(payload: Any, answer: str) -> str:
     return _extract_tts_text(answer)
 
 
-def _synthesize_openclaw_tts(settings: Settings, text: str) -> Tuple[Optional[AudioOutput], Optional[TraceEvent]]:
+def _synthesize_hermes_tts(settings: Settings, text: str) -> Tuple[Optional[AudioOutput], Optional[TraceEvent]]:
     if not settings.audio_response_enabled or not settings.tts_command or not text.strip():
         return None, None
 
     command = Path(settings.tts_command)
     if not command.exists() or not command.is_file():
-        return None, TraceEvent(label="OpenClaw TTS", status="warn", detail="Configured TTS command was not found.")
+        return None, TraceEvent(label="Hermes TTS", status="warn", detail="Configured TTS command was not found.")
 
     safe_text = text.strip()[: settings.tts_max_chars]
     extension = ".ogg" if settings.tts_output_format == "opus" else f".{settings.tts_output_format}"
@@ -711,20 +711,20 @@ def _synthesize_openclaw_tts(settings: Settings, text: str) -> Tuple[Optional[Au
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or "TTS command failed.").strip()[-220:]
-            return None, TraceEvent(label="OpenClaw TTS", status="warn", detail=detail, duration_ms=elapsed_ms)
+            return None, TraceEvent(label="Hermes TTS", status="warn", detail=detail, duration_ms=elapsed_ms)
         if not output_path.exists() or output_path.stat().st_size <= 0:
-            return None, TraceEvent(label="OpenClaw TTS", status="warn", detail="TTS command produced no audio.", duration_ms=elapsed_ms)
+            return None, TraceEvent(label="Hermes TTS", status="warn", detail="TTS command produced no audio.", duration_ms=elapsed_ms)
         audio_bytes = output_path.read_bytes()
         if len(audio_bytes) > settings.max_audio_bytes:
-            return None, TraceEvent(label="OpenClaw TTS", status="warn", detail="TTS audio exceeded size limit.", duration_ms=elapsed_ms)
+            return None, TraceEvent(label="Hermes TTS", status="warn", detail="TTS audio exceeded size limit.", duration_ms=elapsed_ms)
         return (
             AudioOutput(
                 mime_type=_audio_mime_from_format(settings.tts_output_format),
                 data=base64.b64encode(audio_bytes).decode("ascii"),
-                source="openclaw-tts",
+                source="hermes-tts",
                 transcript=safe_text,
             ),
-            TraceEvent(label="OpenClaw TTS", status="pass", detail="Synthesized agent TTS audio.", duration_ms=elapsed_ms),
+            TraceEvent(label="Hermes TTS", status="pass", detail="Synthesized agent TTS audio.", duration_ms=elapsed_ms),
         )
 
 
@@ -739,12 +739,12 @@ def _attach_audio_response(
         return None
     audio = _extract_response_audio(payload)
     if audio:
-        trace.append(TraceEvent(label="Agent audio", status="pass", detail="Gateway returned native response audio."))
+        trace.append(TraceEvent(label="Agent audio", status="pass", detail="Endpoint returned native response audio."))
         return audio
     tts_text = _tts_text_from_payload(payload, answer) or answer
     if settings.voice_friendly_text_enabled:
         tts_text = _voice_friendly_text(tts_text)
-    audio, event = _synthesize_openclaw_tts(settings, tts_text)
+    audio, event = _synthesize_hermes_tts(settings, tts_text)
     if event:
         trace.append(event)
     return audio
@@ -752,7 +752,7 @@ def _attach_audio_response(
 
 def _run_openai_chat_agent(settings: Settings, request: ChatRequest, session_id: str) -> ChatResponse:
     if not settings.agent_http_url:
-        raise SecurityError("OPENCLAW_HTTP_URL is required for HTTP mode.")
+        raise SecurityError("HERMES_HTTP_URL is required for HTTP mode.")
     url = validate_agent_url(_chat_completions_url(settings.agent_http_url), settings.allow_remote_agent_http)
     started = time.perf_counter()
     headers = {"Accept": "application/json", "Content-Type": "application/json"}
@@ -791,7 +791,7 @@ def _run_openai_chat_agent(settings: Settings, request: ChatRequest, session_id:
                 TraceEvent(
                     label="Audio input",
                     status="warn",
-                    detail="Gateway rejected audio content; retried with transcript/text payload.",
+                    detail="Endpoint rejected audio content; retried with transcript/text payload.",
                     duration_ms=elapsed_ms,
                 )
             )
@@ -806,7 +806,7 @@ def _run_openai_chat_agent(settings: Settings, request: ChatRequest, session_id:
             )
     trace.append(
         TraceEvent(
-            label="OpenClaw Chat Completions",
+            label="Hermes Chat Completions",
             status="pass",
             detail=f"Model {settings.agent_model} returned a response.",
             duration_ms=elapsed_ms,
@@ -833,7 +833,7 @@ def _run_openai_chat_agent(settings: Settings, request: ChatRequest, session_id:
 def _json_payload_from_stdout(stdout: str) -> Any:
     cleaned = stdout.strip()
     if not cleaned:
-        raise RuntimeError("OpenClaw helper returned no output.")
+        raise RuntimeError("Hermes helper returned no output.")
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError:
@@ -841,75 +841,75 @@ def _json_payload_from_stdout(stdout: str) -> Any:
         end = cleaned.rfind("}")
         if start >= 0 and end > start:
             return json.loads(cleaned[start : end + 1])
-        raise RuntimeError("OpenClaw helper returned non-JSON output.")
+        raise RuntimeError("Hermes helper returned non-JSON output.")
 
 
-def _openclaw_helper_path(settings: Settings) -> Path:
-    if not settings.openclaw_cli_helper:
-        raise SecurityError("OPENCLAW_CLI_HELPER is required for OpenClaw CLI mode.")
-    helper = Path(settings.openclaw_cli_helper)
+def _hermes_helper_path(settings: Settings) -> Path:
+    if not settings.hermes_cli_helper:
+        raise SecurityError("HERMES_CLI_HELPER is required for Hermes CLI mode.")
+    helper = Path(settings.hermes_cli_helper)
     if not helper.is_absolute():
-        raise SecurityError("OPENCLAW_CLI_HELPER must be an absolute path.")
+        raise SecurityError("HERMES_CLI_HELPER must be an absolute path.")
     if not helper.exists() or not helper.is_file():
-        raise SecurityError("OPENCLAW_CLI_HELPER was not found.")
+        raise SecurityError("HERMES_CLI_HELPER was not found.")
     return helper
 
 
-def _safe_openclaw_id(value: str, fallback: str) -> str:
+def _safe_hermes_id(value: str, fallback: str) -> str:
     cleaned = (value or "").strip()
-    if OPENCLAW_SESSION_KEY_RE.fullmatch(cleaned):
+    if HERMES_SESSION_KEY_RE.fullmatch(cleaned):
         return cleaned
     return fallback
 
 
-def _openclaw_browser_session_id(settings: Settings) -> str:
-    return _safe_openclaw_id(settings.openclaw_browser_session_id, "browser-demo")
+def _hermes_browser_session_id(settings: Settings) -> str:
+    return _safe_hermes_id(settings.hermes_browser_session_id, "browser-demo")
 
 
-def _openclaw_browser_session_key(settings: Settings, session_id: str) -> str:
-    agent_id = _safe_openclaw_id(settings.openclaw_cli_agent_id, "hermes")
+def _hermes_browser_session_key(settings: Settings, session_id: str) -> str:
+    agent_id = _safe_hermes_id(settings.hermes_cli_agent_id, "hermes")
     return f"agent:{agent_id}:explicit:{session_id}"
 
 
-def _openclaw_session_store_path(settings: Settings) -> Path:
-    if settings.openclaw_session_store_path:
-        return Path(settings.openclaw_session_store_path)
-    state_dir = Path(os.getenv("OPENCLAW_STATE_DIR", str(Path.home() / ".openclaw")))
-    return state_dir / "agents" / _safe_openclaw_id(settings.openclaw_cli_agent_id, "hermes") / "sessions" / "sessions.json"
+def _hermes_session_store_path(settings: Settings) -> Path:
+    if settings.hermes_session_store_path:
+        return Path(settings.hermes_session_store_path)
+    state_dir = Path(os.getenv("HERMES_STATE_DIR", str(Path.home() / ".hermes")))
+    return state_dir / "agents" / _safe_hermes_id(settings.hermes_cli_agent_id, "hermes") / "sessions" / "sessions.json"
 
 
-def _openclaw_workspace_dir(settings: Settings) -> Path:
-    if settings.openclaw_workspace_dir:
-        return Path(settings.openclaw_workspace_dir)
-    return Path.home() / ".openclaw" / "workspace-hermes"
+def _hermes_workspace_dir(settings: Settings) -> Path:
+    if settings.hermes_workspace_dir:
+        return Path(settings.hermes_workspace_dir)
+    return Path.home() / ".hermes" / "workspace-hermes"
 
 
-def _tag_openclaw_browser_session(settings: Settings, session_id: str) -> Optional[TraceEvent]:
-    if not settings.openclaw_browser_demo_enabled:
+def _tag_hermes_browser_session(settings: Settings, session_id: str) -> Optional[TraceEvent]:
+    if not settings.hermes_browser_demo_enabled:
         return None
-    browser_session_id = _openclaw_browser_session_id(settings)
+    browser_session_id = _hermes_browser_session_id(settings)
     if session_id != browser_session_id:
         return None
 
-    store_path = _openclaw_session_store_path(settings)
+    store_path = _hermes_session_store_path(settings)
     if not store_path.exists():
-        return TraceEvent(label="OpenClaw Chat", status="warn", detail="Session store was not found for Browser Demo.")
+        return TraceEvent(label="Hermes Chat", status="warn", detail="Session store was not found for Browser Demo.")
 
-    session_key = _openclaw_browser_session_key(settings, browser_session_id)
-    channel = (settings.openclaw_browser_channel or "webchat").strip().lower() or "webchat"
-    target = settings.openclaw_browser_target.strip() or browser_session_id
-    account_id = settings.openclaw_browser_account_id.strip() or browser_session_id
-    display_name = settings.openclaw_browser_display_name.strip() or "Browser Demo"
+    session_key = _hermes_browser_session_key(settings, browser_session_id)
+    channel = (settings.hermes_browser_channel or "webchat").strip().lower() or "webchat"
+    target = settings.hermes_browser_target.strip() or browser_session_id
+    account_id = settings.hermes_browser_account_id.strip() or browser_session_id
+    display_name = settings.hermes_browser_display_name.strip() or "Browser Demo"
 
     try:
         with _file_lock(store_path.with_suffix(".lock")):
             with store_path.open("r", encoding="utf-8") as store_file:
                 store = json.load(store_file)
             if not isinstance(store, dict):
-                return TraceEvent(label="OpenClaw Chat", status="warn", detail="Session store format was not recognized.")
+                return TraceEvent(label="Hermes Chat", status="warn", detail="Session store format was not recognized.")
             entry = store.get(session_key)
             if not isinstance(entry, dict):
-                return TraceEvent(label="OpenClaw Chat", status="warn", detail="Browser Demo session was not present in the store.")
+                return TraceEvent(label="Hermes Chat", status="warn", detail="Browser Demo session was not present in the store.")
 
             next_entry = {
                 **entry,
@@ -941,11 +941,11 @@ def _tag_openclaw_browser_session(settings: Settings, session_id: str) -> Option
                 tmp_file.write("\n")
             os.replace(tmp_path, store_path)
     except OSError as exc:
-        return TraceEvent(label="OpenClaw Chat", status="warn", detail=f"Could not tag Browser Demo session: {exc.__class__.__name__}.")
+        return TraceEvent(label="Hermes Chat", status="warn", detail=f"Could not tag Browser Demo session: {exc.__class__.__name__}.")
     except json.JSONDecodeError:
-        return TraceEvent(label="OpenClaw Chat", status="warn", detail="Session store JSON could not be decoded.")
+        return TraceEvent(label="Hermes Chat", status="warn", detail="Session store JSON could not be decoded.")
 
-    return TraceEvent(label="OpenClaw Chat", status="pass", detail="Browser Demo conversation was registered for the Control UI.")
+    return TraceEvent(label="Hermes Chat", status="pass", detail="Browser Demo conversation was registered for the UI.")
 
 
 def _plain_search_text(text: str) -> str:
@@ -981,7 +981,7 @@ def _canonical_memory_ideas_answer(settings: Settings, text: str) -> str:
     if not _is_memory_ideas_question(text):
         return ""
 
-    memory_path = _openclaw_workspace_dir(settings) / "MEMORY.md"
+    memory_path = _hermes_workspace_dir(settings) / "MEMORY.md"
     try:
         memory_text = memory_path.read_text(encoding="utf-8")
     except OSError:
@@ -996,7 +996,7 @@ def _canonical_memory_ideas_answer(settings: Settings, text: str) -> str:
     return f"Essas são as {count_label}ideias que constam nos seus registros de memória até o momento.\n\n{section}"
 
 
-def _run_openclaw_helper(
+def _run_hermes_helper(
     settings: Settings,
     action: str,
     args: List[str],
@@ -1004,9 +1004,9 @@ def _run_openclaw_helper(
     timeout: float,
 ) -> subprocess.CompletedProcess[str]:
     if action not in {"agent", "transcribe"}:
-        raise SecurityError("Unsupported OpenClaw helper action.")
-    helper = _openclaw_helper_path(settings)
-    if settings.openclaw_cli_use_sudo:
+        raise SecurityError("Unsupported Hermes helper action.")
+    helper = _hermes_helper_path(settings)
+    if settings.hermes_cli_use_sudo:
         command = ["/usr/bin/sudo", "-n", "-u", "opc", str(helper), action, *args]
     else:
         command = [str(helper), action, *args]
@@ -1021,8 +1021,8 @@ def _run_openclaw_helper(
         check=False,
     )
     if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout or "OpenClaw helper failed.").strip()[-600:]
-        raise RuntimeError(f"OpenClaw helper failed: {redact_sensitive(detail)}")
+        detail = (completed.stderr or completed.stdout or "Hermes helper failed.").strip()[-600:]
+        raise RuntimeError(f"Hermes helper failed: {redact_sensitive(detail)}")
     return completed
 
 
@@ -1077,28 +1077,28 @@ def _write_audio_temp_file(request: ChatRequest) -> Path:
     return temp_path
 
 
-def _transcribe_with_openclaw(settings: Settings, request: ChatRequest) -> Tuple[str, TraceEvent]:
+def _transcribe_with_hermes(settings: Settings, request: ChatRequest) -> Tuple[str, TraceEvent]:
     temp_path = _write_audio_temp_file(request)
     started = time.perf_counter()
     try:
-        completed = _run_openclaw_helper(
+        completed = _run_hermes_helper(
             settings,
             "transcribe",
             [str(temp_path)],
             input_text=None,
-            timeout=settings.openclaw_stt_timeout_seconds,
+            timeout=settings.hermes_stt_timeout_seconds,
         )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         payload = _json_payload_from_stdout(completed.stdout)
         transcript = _extract_transcription_text(payload)
         if not transcript:
-            raise RuntimeError("OpenClaw STT returned no transcription.")
+            raise RuntimeError("Hermes STT returned no transcription.")
         return (
             transcript,
             TraceEvent(
-                label="OpenClaw STT",
+                label="Hermes STT",
                 status="pass",
-                detail="Audio was transcribed through the configured OpenClaw provider.",
+                detail="Audio was transcribed through the configured Hermes provider.",
                 duration_ms=elapsed_ms,
             ),
         )
@@ -1109,7 +1109,7 @@ def _transcribe_with_openclaw(settings: Settings, request: ChatRequest) -> Tuple
             pass
 
 
-def _openclaw_text_value(container: Dict[str, Any], *keys: str) -> str:
+def _hermes_text_value(container: Dict[str, Any], *keys: str) -> str:
     for key in keys:
         value = container.get(key)
         if isinstance(value, str) and value.strip():
@@ -1117,7 +1117,7 @@ def _openclaw_text_value(container: Dict[str, Any], *keys: str) -> str:
     return ""
 
 
-def _is_openclaw_tool_artifact_text(text: str) -> bool:
+def _is_hermes_tool_artifact_text(text: str) -> bool:
     stripped = text.strip()
     if not stripped:
         return True
@@ -1129,31 +1129,31 @@ def _is_openclaw_tool_artifact_text(text: str) -> bool:
 
     if isinstance(parsed, dict):
         keys = set(parsed)
-        if "output" in keys and keys.intersection(OPENCLAW_TOOL_ARTIFACT_KEYS - {"output"}):
+        if "output" in keys and keys.intersection(HERMES_TOOL_ARTIFACT_KEYS - {"output"}):
             return True
 
     lines = [line.strip() for line in stripped.splitlines() if line.strip()]
     if lines and all(re.fullmatch(r"[A-Z_]+\.md", line) for line in lines[:8]):
         return True
 
-    if OPENCLAW_INTERNAL_TEXT_RE.search(stripped) and "\n" in stripped:
+    if HERMES_INTERNAL_TEXT_RE.search(stripped) and "\n" in stripped:
         return True
 
     return False
 
 
-def _openclaw_payload_text(item: Dict[str, Any]) -> str:
-    direct = _openclaw_text_value(item, "answer", "response", "text", "content", "message", "output")
+def _hermes_payload_text(item: Dict[str, Any]) -> str:
+    direct = _hermes_text_value(item, "answer", "response", "text", "content", "message", "output")
     if direct:
         return direct
 
     message = item.get("message")
     if isinstance(message, dict):
-        return _openclaw_text_value(message, "answer", "response", "text", "content", "output")
+        return _hermes_text_value(message, "answer", "response", "text", "content", "output")
     return ""
 
 
-def _openclaw_payload_is_tool_artifact(item: Dict[str, Any], text: str) -> bool:
+def _hermes_payload_is_tool_artifact(item: Dict[str, Any], text: str) -> bool:
     marker_values = []
     for key in ("type", "kind", "role", "source", "name", "label"):
         value = item.get(key)
@@ -1162,20 +1162,20 @@ def _openclaw_payload_is_tool_artifact(item: Dict[str, Any], text: str) -> bool:
     marker = " ".join(marker_values)
     if "tool" in marker or "exec" in marker:
         return True
-    return _is_openclaw_tool_artifact_text(text)
+    return _is_hermes_tool_artifact_text(text)
 
 
-def _extract_openclaw_agent_answer(payload: Any) -> str:
+def _extract_hermes_agent_answer(payload: Any) -> str:
     if isinstance(payload, dict):
         result = payload.get("result")
         if isinstance(result, dict):
             meta = result.get("meta")
             if isinstance(meta, dict):
-                answer = _openclaw_text_value(meta, "finalAssistantVisibleText", "finalAssistantRawText")
-                if answer and not _is_openclaw_tool_artifact_text(answer):
+                answer = _hermes_text_value(meta, "finalAssistantVisibleText", "finalAssistantRawText")
+                if answer and not _is_hermes_tool_artifact_text(answer):
                     return answer
 
-            answer = _openclaw_text_value(
+            answer = _hermes_text_value(
                 result,
                 "finalAssistantVisibleText",
                 "finalAssistantRawText",
@@ -1185,7 +1185,7 @@ def _extract_openclaw_agent_answer(payload: Any) -> str:
                 "content",
                 "message",
             )
-            if answer and not _is_openclaw_tool_artifact_text(answer):
+            if answer and not _is_hermes_tool_artifact_text(answer):
                 return answer
 
             payloads = result.get("payloads")
@@ -1193,19 +1193,19 @@ def _extract_openclaw_agent_answer(payload: Any) -> str:
                 for item in reversed(payloads):
                     if not isinstance(item, dict):
                         continue
-                    answer = _openclaw_payload_text(item)
-                    if answer and not _openclaw_payload_is_tool_artifact(item, answer):
+                    answer = _hermes_payload_text(item)
+                    if answer and not _hermes_payload_is_tool_artifact(item, answer):
                         return answer
         for key in ("answer", "content", "message", "output", "response", "text"):
             value = payload.get(key)
             if isinstance(value, str) and value.strip():
                 answer = _strip_tts_markup(value)
-                if not _is_openclaw_tool_artifact_text(answer):
+                if not _is_hermes_tool_artifact_text(answer):
                     return answer
     return _normalize_answer(payload)
 
 
-def _openclaw_agent_usage(payload: Any) -> Any:
+def _hermes_agent_usage(payload: Any) -> Any:
     if not isinstance(payload, dict):
         return "n/a"
     result = payload.get("result")
@@ -1228,7 +1228,7 @@ def _openclaw_agent_usage(payload: Any) -> Any:
 def _agent_message_from_request(settings: Settings, request: ChatRequest, trace: List[TraceEvent]) -> str:
     message = request.message.strip()
     if request.audio:
-        transcript, event = _transcribe_with_openclaw(settings, request)
+        transcript, event = _transcribe_with_hermes(settings, request)
         trace.append(event)
         browser_transcript = request.audio.transcript.strip()
         if not message or message == "[audio input]" or (browser_transcript and message == browser_transcript):
@@ -1238,12 +1238,12 @@ def _agent_message_from_request(settings: Settings, request: ChatRequest, trace:
     return message
 
 
-def _run_openclaw_cli_agent(settings: Settings, request: ChatRequest, session_id: str) -> ChatResponse:
+def _run_hermes_cli_agent(settings: Settings, request: ChatRequest, session_id: str) -> ChatResponse:
     trace = [
         TraceEvent(
             label="Policy gate",
             status="pass",
-            detail="OpenClaw helper policy accepted a limited local subcommand.",
+            detail="Hermes helper policy accepted a limited local subcommand.",
         )
     ]
     started = time.perf_counter()
@@ -1256,28 +1256,28 @@ def _run_openclaw_cli_agent(settings: Settings, request: ChatRequest, session_id
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         return ChatResponse(
             session_id=session_id,
-            mode="openclaw-cli",
+            mode="hermes-cli",
             answer=BLOCKED_MESSAGE,
             trace=trace,
             metrics={"latency_ms": elapsed_ms, "tokens": "n/a", "estimated_cost": "n/a", "safety": "blocked"},
         )
 
     agent_started = time.perf_counter()
-    completed = _run_openclaw_helper(
+    completed = _run_hermes_helper(
         settings,
         "agent",
-        [settings.openclaw_cli_agent_id, session_id],
+        [settings.hermes_cli_agent_id, session_id],
         input_text=message,
-        timeout=settings.openclaw_cli_timeout_seconds,
+        timeout=settings.hermes_cli_timeout_seconds,
     )
     agent_elapsed_ms = int((time.perf_counter() - agent_started) * 1000)
     payload = _json_payload_from_stdout(completed.stdout)
-    answer = _extract_openclaw_agent_answer(payload)
+    answer = _extract_hermes_agent_answer(payload)
     trace.append(
         TraceEvent(
-            label="OpenClaw Agent",
+            label="Hermes Agent",
             status="pass",
-            detail=f"Agent {settings.openclaw_cli_agent_id} executed session {session_id}.",
+            detail=f"Agent {settings.hermes_cli_agent_id} executed session {session_id}.",
             duration_ms=agent_elapsed_ms,
         )
     )
@@ -1292,19 +1292,19 @@ def _run_openclaw_cli_agent(settings: Settings, request: ChatRequest, session_id
             )
         )
     answer = _apply_voice_friendly_answer(settings, answer, trace)
-    chat_event = _tag_openclaw_browser_session(settings, session_id)
+    chat_event = _tag_hermes_browser_session(settings, session_id)
     if chat_event:
         trace.append(chat_event)
     audio = _attach_audio_response(settings, request, payload, answer, trace)
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return ChatResponse(
         session_id=session_id,
-        mode="openclaw-cli",
+        mode="hermes-cli",
         answer=answer,
         trace=trace,
         metrics={
             "latency_ms": elapsed_ms,
-            "tokens": _openclaw_agent_usage(payload),
+            "tokens": _hermes_agent_usage(payload),
             "estimated_cost": "n/a",
             "safety": "checked",
         },
@@ -1314,13 +1314,13 @@ def _run_openclaw_cli_agent(settings: Settings, request: ChatRequest, session_id
 
 def _run_command_agent(settings: Settings, request: ChatRequest, session_id: str) -> ChatResponse:
     if not settings.enable_agent_command:
-        raise SecurityError("Command mode requires OPENCLAW_ENABLE_COMMAND=true.")
+        raise SecurityError("Command mode requires HERMES_ENABLE_COMMAND=true.")
     if not settings.agent_command:
-        raise SecurityError("OPENCLAW_COMMAND is required for command mode.")
+        raise SecurityError("HERMES_COMMAND is required for command mode.")
 
     args = shlex.split(settings.agent_command)
     if not args:
-        raise SecurityError("OPENCLAW_COMMAND is empty.")
+        raise SecurityError("HERMES_COMMAND is empty.")
 
     payload = {
         "message": request.message,
@@ -1366,9 +1366,9 @@ def _run_command_agent(settings: Settings, request: ChatRequest, session_id: str
 
 
 def run_agent(settings: Settings, request: ChatRequest) -> ChatResponse:
-    default_prefix = "ui" if settings.agent_mode == "http" and settings.agent_http_format == "openclaw_cli" else "demo"
-    if settings.agent_mode == "http" and settings.agent_http_format == "openclaw_cli" and settings.openclaw_browser_demo_enabled:
-        default_session_id = _openclaw_browser_session_id(settings)
+    default_prefix = "ui" if settings.agent_mode == "http" and settings.agent_http_format == "hermes_cli" else "demo"
+    if settings.agent_mode == "http" and settings.agent_http_format == "hermes_cli" and settings.hermes_browser_demo_enabled:
+        default_session_id = _hermes_browser_session_id(settings)
     else:
         default_session_id = f"{default_prefix}-{uuid.uuid4().hex[:12]}"
     session_id = request.session_id or default_session_id
@@ -1391,8 +1391,8 @@ def run_agent(settings: Settings, request: ChatRequest) -> ChatResponse:
         )
 
     if settings.agent_mode == "http":
-        if settings.agent_http_format == "openclaw_cli":
-            response = _run_openclaw_cli_agent(settings, request, session_id)
+        if settings.agent_http_format == "hermes_cli":
+            response = _run_hermes_cli_agent(settings, request, session_id)
         elif settings.agent_http_format == "openai_chat":
             response = _run_openai_chat_agent(settings, request, session_id)
         else:

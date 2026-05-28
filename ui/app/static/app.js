@@ -249,7 +249,7 @@ function addMessage(role, text, meta, audioOutput = null) {
 
   const avatar = document.createElement("div");
   avatar.className = "message-avatar";
-  avatar.textContent = role === "user" ? "EU" : "AI";
+  avatar.textContent = role === "user" ? "EU" : "H";
 
   const body = document.createElement("div");
   body.className = "message-body";
@@ -586,7 +586,7 @@ function updateAudioControls() {
   if (recording) {
     const elapsed = Date.now() - state.recordingStartedAt;
     status.textContent = `gravando ${formatDuration(elapsed)}`;
-    hint.textContent = "captando áudio para o OpenClaw";
+    hint.textContent = "captando áudio para o Hermes";
   } else if (state.pendingAudio) {
     status.textContent = `áudio anexado ${formatDuration(state.pendingAudio.duration_ms)}`;
     hint.textContent = state.pendingAudio.transcript || state.pendingAudio.mime_type;
@@ -974,7 +974,7 @@ async function sendPrompt(event) {
   updateCounter();
   renderTrace([
     { label: "Request", status: "pass", detail: audio ? "text/audio payload accepted by browser" : "text payload accepted by browser", duration_ms: 0 },
-    { label: "Backend", status: "warn", detail: "awaiting agent response", duration_ms: 0 },
+    { label: "Backend", status: "warn", detail: "awaiting Hermes response", duration_ms: 0 },
   ]);
 
   try {

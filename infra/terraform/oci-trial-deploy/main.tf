@@ -1,7 +1,7 @@
 locals {
   ssh_public_key   = trimspace(var.ssh_public_key)
   image_id         = var.image_ocid != "" ? var.image_ocid : data.oci_core_images.oracle_linux.images[0].id
-  ssh_config_alias = replace(lower(var.prefix), "/[^0-9a-z._-]/", "-")
+  ssh_config_alias = var.ssh_config_alias != "" ? var.ssh_config_alias : "hermes-oci"
 }
 
 data "oci_identity_availability_domains" "ads" {
@@ -62,26 +62,6 @@ resource "oci_core_security_list" "public" {
       max = 22
     }
   }
-
-  ingress_security_rules {
-    source   = "0.0.0.0/0"
-    protocol = "6"
-
-    tcp_options {
-      min = 80
-      max = 80
-    }
-  }
-
-  ingress_security_rules {
-    source   = "0.0.0.0/0"
-    protocol = "6"
-
-    tcp_options {
-      min = 443
-      max = 443
-    }
-  }
 }
 
 resource "oci_core_subnet" "public" {
@@ -98,7 +78,7 @@ resource "oci_core_subnet" "public" {
 resource "oci_core_instance" "hermes" {
   availability_domain = data.oci_identity_availability_domains.ads.availability_domains[var.availability_domain_index].name
   compartment_id      = var.compartment_ocid
-  display_name        = "${var.prefix}-vm"
+  display_name        = "${var.prefix}-worker"
   shape               = var.instance_shape
 
   shape_config {
@@ -122,24 +102,7 @@ resource "oci_core_instance" "hermes" {
   metadata = {
     ssh_authorized_keys = local.ssh_public_key
     user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
-      gateway_port           = var.gateway_port
-      openclaw_version       = var.openclaw_npm_version
-      oci_region             = var.oci_responses_region
-      oci_project_ocid       = var.oci_responses_project_ocid
-      openai_base_url        = var.openai_base_url
-      grok_model_id          = var.grok_model_id
-      gptoss_model_id        = var.gptoss_model_id
-      web_search_provider    = var.web_search_provider
-      web_search_max_results = var.web_search_max_results
-      duckduckgo_region      = var.duckduckgo_region
-      duckduckgo_safe_search = var.duckduckgo_safe_search
-      install_nginx          = var.install_nginx ? "true" : "false"
-      plugin_index_b64       = base64gzip(file("${path.module}/assets/plugin/index.js"))
-      plugin_package_b64     = base64gzip(file("${path.module}/assets/plugin/package.json"))
-      plugin_manifest_b64    = base64gzip(file("${path.module}/assets/plugin/openclaw.plugin.json"))
-      agent_patch_b64        = base64gzip(file("${path.module}/assets/agent/config/agent-config.patch.json5"))
-      agent_identity_b64     = base64gzip(file("${path.module}/assets/agent/workspace/IDENTITY.md"))
-      agent_md_b64           = base64gzip(file("${path.module}/assets/agent/workspace/AGENTS.md"))
+      remote_workdir = var.remote_workdir
     }))
   }
 }

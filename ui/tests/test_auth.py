@@ -13,7 +13,7 @@ def auth_settings(db_path: str) -> Settings:
         agent_http_url=None,
         agent_http_api_key=None,
         agent_http_format="generic",
-        agent_model="openclaw/main",
+        agent_model="hermes/main",
         allow_remote_agent_http=False,
         agent_command=None,
         enable_agent_command=False,
@@ -26,20 +26,20 @@ def auth_settings(db_path: str) -> Settings:
         auth_enabled=True,
         auth_db_path=db_path,
         auth_session_secret="test-secret-with-enough-entropy",
-        auth_bootstrap_admin_email="rafael.dias@oracle.com",
-        auth_bootstrap_admin_password_hash=hash_password("Rafa1313++"),
+        auth_bootstrap_admin_email="admin@example.com",
+        auth_bootstrap_admin_password_hash=hash_password("Strong1313++"),
     )
 
 
 class AuthTests(unittest.TestCase):
     def test_password_hash_roundtrip(self):
-        encoded = hash_password("Rafa1313++")
+        encoded = hash_password("Strong1313++")
 
-        self.assertTrue(verify_password("Rafa1313++", encoded))
+        self.assertTrue(verify_password("Strong1313++", encoded))
         self.assertFalse(verify_password("wrong", encoded))
 
     def test_password_policy_accepts_requested_bootstrap_password(self):
-        validate_password_strength("Rafa1313++", "raafel.dias@oracle.com", min_length=10)
+        validate_password_strength("Strong1313++", "legacy-admin@example.com", min_length=10)
 
         with self.assertRaises(AuthError):
             validate_password_strength("short1+", "user@example.com", min_length=10)
@@ -49,11 +49,11 @@ class AuthTests(unittest.TestCase):
             store = AuthStore(auth_settings(f"{tmp_dir}/auth.sqlite3"))
             store.initialize()
 
-            user, token, _expires_at = store.authenticate("rafael.dias@oracle.com", "Rafa1313++")
+            user, token, _expires_at = store.authenticate("admin@example.com", "Strong1313++")
 
             self.assertEqual(user.role, "admin")
             self.assertFalse(user.must_change_password)
-            self.assertEqual(store.user_for_session(token).email, "rafael.dias@oracle.com")
+            self.assertEqual(store.user_for_session(token).email, "admin@example.com")
 
     def test_store_migrates_legacy_admin_email(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -62,12 +62,12 @@ class AuthTests(unittest.TestCase):
             legacy_store = AuthStore(legacy_settings)
             legacy_store.initialize()
             with legacy_store.connect() as connection:
-                connection.execute("UPDATE users SET email = ? WHERE email = ?", ("raafel.dias@oracle.com", "rafael.dias@oracle.com"))
+                connection.execute("UPDATE users SET email = ? WHERE email = ?", ("legacy-admin@example.com", "admin@example.com"))
 
             store.initialize()
 
-            user, _token, _expires_at = store.authenticate("rafael.dias@oracle.com", "Rafa1313++")
-            self.assertEqual(user.email, "rafael.dias@oracle.com")
+            user, _token, _expires_at = store.authenticate("admin@example.com", "Strong1313++")
+            self.assertEqual(user.email, "admin@example.com")
 
     def test_created_user_must_change_password(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

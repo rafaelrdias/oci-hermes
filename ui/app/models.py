@@ -122,7 +122,7 @@ class TraceEvent:
 class AudioOutput:
     mime_type: str
     data: str
-    source: str = "openclaw"
+    source: str = "hermes"
     transcript: str = ""
 
     def to_dict(self) -> Dict[str, Any]:

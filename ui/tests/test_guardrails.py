@@ -14,7 +14,7 @@ def base_settings(**overrides):
         "agent_http_url": None,
         "agent_http_api_key": None,
         "agent_http_format": "generic",
-        "agent_model": "openclaw/main",
+        "agent_model": "hermes/main",
         "allow_remote_agent_http": False,
         "agent_command": None,
         "enable_agent_command": False,

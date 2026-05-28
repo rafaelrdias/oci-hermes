@@ -7,7 +7,7 @@ from pathlib import Path
 def patch_speech_runtime(root: Path) -> None:
     path = root / "extensions" / "speech-core" / "runtime-api.js"
     text = path.read_text(encoding="utf-8")
-    if "openClawVoiceFriendlyText" in text:
+    if "hermesVoiceFriendlyText" in text:
         print("speech runtime already patched")
         return
 
@@ -22,7 +22,7 @@ def patch_speech_runtime(root: Path) -> None:
     text = text.replace(
         'import { randomBytes } from "node:crypto";\n',
         '''import { randomBytes } from "node:crypto";
-function openClawVoiceFriendlyText(text) {
+function hermesVoiceFriendlyText(text) {
 \tif (!text || typeof text !== "string") return text;
 \tconst command = "/home/opc/bin/voice-friendly-text";
 \ttry {
@@ -43,17 +43,17 @@ function openClawVoiceFriendlyText(text) {
     )
     text = text.replace(
         'const visibleText = trimmedCleaned.length > 0 ? trimmedCleaned : "";',
-        'const visibleText = openClawVoiceFriendlyText(trimmedCleaned.length > 0 ? trimmedCleaned : "");',
+        'const visibleText = hermesVoiceFriendlyText(trimmedCleaned.length > 0 ? trimmedCleaned : "");',
         1,
     )
     text = text.replace(
         'const explicitTtsText = directives.ttsText?.trim() || "";',
-        'const explicitTtsText = directives.ttsText?.trim() ? openClawVoiceFriendlyText(directives.ttsText.trim()) : "";',
+        'const explicitTtsText = directives.ttsText?.trim() ? hermesVoiceFriendlyText(directives.ttsText.trim()) : "";',
         1,
     )
     text = text.replace(
         "let textForAudio = ttsText.trim();",
-        "let textForAudio = openClawVoiceFriendlyText(ttsText.trim());",
+        "let textForAudio = hermesVoiceFriendlyText(ttsText.trim());",
         1,
     )
 
@@ -65,7 +65,7 @@ function openClawVoiceFriendlyText(text) {
 def patch_agent_runtime(root: Path) -> None:
     path = root / "pi-embedded-X0afS0ip.js"
     text = path.read_text(encoding="utf-8")
-    if "openClawNormalizeAgentText" in text:
+    if "hermesNormalizeAgentText" in text:
         print("agent runtime already patched")
         return
 
@@ -79,7 +79,7 @@ def patch_agent_runtime(root: Path) -> None:
     )
     marker = 'import { n as pickFirstNonEmpty, i as isNonEmptyString } from "./arrays-DM9U_-Gp.js";\n'
     helper = '''import { n as pickFirstNonEmpty, i as isNonEmptyString } from "./arrays-DM9U_-Gp.js";
-function openClawNormalizeAgentText(text) {
+function hermesNormalizeAgentText(text) {
 \tif (!text || typeof text !== "string") return text;
 \tconst command = "/home/opc/bin/voice-friendly-text";
 \ttry {
@@ -106,17 +106,17 @@ function openClawNormalizeAgentText(text) {
         )
     text = text.replace(
         "const finalAssistantVisibleText = resolveFinalAssistantVisibleText(sessionLastAssistant);",
-        "const finalAssistantVisibleText = openClawNormalizeAgentText(resolveFinalAssistantVisibleText(sessionLastAssistant));",
+        "const finalAssistantVisibleText = hermesNormalizeAgentText(resolveFinalAssistantVisibleText(sessionLastAssistant));",
         1,
     )
     text = text.replace(
         "const finalAssistantRawText = resolveFinalAssistantRawText(sessionLastAssistant);",
-        "const finalAssistantRawText = openClawNormalizeAgentText(resolveFinalAssistantRawText(sessionLastAssistant));",
+        "const finalAssistantRawText = hermesNormalizeAgentText(resolveFinalAssistantRawText(sessionLastAssistant));",
         1,
     )
     text = text.replace(
         "assistantTexts: attempt.assistantTexts,",
-        "assistantTexts: attempt.assistantTexts.map(openClawNormalizeAgentText),",
+        "assistantTexts: attempt.assistantTexts.map(hermesNormalizeAgentText),",
         1,
     )
 

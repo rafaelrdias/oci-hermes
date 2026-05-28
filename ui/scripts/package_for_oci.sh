@@ -7,6 +7,7 @@ mkdir -p dist
 COPYFILE_DISABLE=1 tar \
   --no-xattrs \
   --exclude='./.venv' \
+  --exclude='./.env' \
   --exclude='./dist' \
   --exclude='./.pytest_cache' \
   --exclude='./.ruff_cache' \

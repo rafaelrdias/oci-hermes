@@ -138,13 +138,13 @@ variable "agent_mode" {
 }
 
 variable "agent_http_url" {
-  description = "Server-side HTTP endpoint for OpenClaw. Do not include credentials in the URL."
+  description = "Server-side HTTP endpoint for Hermes. Do not include credentials in the URL."
   type        = string
   default     = ""
 }
 
 variable "allow_remote_agent_http" {
-  description = "Allow the backend to call remote HTTPS OpenClaw endpoints."
+  description = "Allow the backend to call remote HTTPS Hermes endpoints."
   type        = bool
   default     = false
 }

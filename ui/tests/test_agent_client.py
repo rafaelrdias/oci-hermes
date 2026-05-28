@@ -7,13 +7,13 @@ import unittest
 from app.agent_client import (
     _canonical_memory_ideas_answer,
     _chat_completions_url,
-    _extract_openclaw_agent_answer,
+    _extract_hermes_agent_answer,
     _extract_response_audio,
     _extract_transcription_text,
     _normalize_answer,
-    _openclaw_browser_session_key,
+    _hermes_browser_session_key,
     _openai_chat_body,
-    _tag_openclaw_browser_session,
+    _tag_hermes_browser_session,
     _voice_friendly_text,
     run_agent,
 )
@@ -30,7 +30,7 @@ class AgentClientTests(unittest.TestCase):
             agent_http_url=None,
             agent_http_api_key=None,
             agent_http_format="generic",
-            agent_model="openclaw/main",
+            agent_model="hermes/main",
             allow_remote_agent_http=False,
             agent_command=None,
             enable_agent_command=False,
@@ -131,17 +131,17 @@ class AgentClientTests(unittest.TestCase):
         self.assertEqual(audio.mime_type, "audio/wav")
         self.assertEqual(audio.data, "QUJD")
 
-    def test_extract_openclaw_transcription_output(self):
+    def test_extract_hermes_transcription_output(self):
         payload = {"ok": True, "outputs": [{"kind": "audio.transcription", "text": "teste de voz"}]}
 
         self.assertEqual(_extract_transcription_text(payload), "teste de voz")
 
-    def test_extract_openclaw_agent_payload_text(self):
+    def test_extract_hermes_agent_payload_text(self):
         payload = {"ok": True, "result": {"payloads": [{"type": "text", "text": "[[tts:OK]]"}]}}
 
-        self.assertEqual(_extract_openclaw_agent_answer(payload), "OK")
+        self.assertEqual(_extract_hermes_agent_answer(payload), "OK")
 
-    def test_extract_openclaw_agent_prefers_final_visible_text(self):
+    def test_extract_hermes_agent_prefers_final_visible_text(self):
         payload = {
             "ok": True,
             "result": {
@@ -162,13 +162,13 @@ class AgentClientTests(unittest.TestCase):
             },
         }
 
-        answer = _extract_openclaw_agent_answer(payload)
+        answer = _extract_hermes_agent_answer(payload)
 
         self.assertIn("streaming", answer)
         self.assertIn("Thor", answer)
         self.assertNotIn("Listing shows", answer)
 
-    def test_extract_openclaw_agent_skips_tool_artifact_payloads(self):
+    def test_extract_hermes_agent_skips_tool_artifact_payloads(self):
         payload = {
             "ok": True,
             "result": {
@@ -179,7 +179,7 @@ class AgentClientTests(unittest.TestCase):
             },
         }
 
-        self.assertEqual(_extract_openclaw_agent_answer(payload), "- **Animação curta sobre a história do Thor**")
+        self.assertEqual(_extract_hermes_agent_answer(payload), "- **Animação curta sobre a história do Thor**")
 
     def test_canonical_memory_ideas_answer_uses_memory_section(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -201,8 +201,8 @@ class AgentClientTests(unittest.TestCase):
                 agent_mode="http",
                 agent_http_url=None,
                 agent_http_api_key=None,
-                agent_http_format="openclaw_cli",
-                agent_model="openclaw/main",
+                agent_http_format="hermes_cli",
+                agent_model="hermes/main",
                 allow_remote_agent_http=False,
                 agent_command=None,
                 enable_agent_command=False,
@@ -212,7 +212,7 @@ class AgentClientTests(unittest.TestCase):
                 rate_limit_per_minute=30,
                 allowed_origins=(),
                 log_sensitive_values=False,
-                openclaw_workspace_dir=str(workspace),
+                hermes_workspace_dir=str(workspace),
             )
 
             answer = _canonical_memory_ideas_answer(settings, "Quais as minhas ideias de projetos que tenho guardado?")
@@ -256,7 +256,7 @@ class AgentClientTests(unittest.TestCase):
             agent_http_url=None,
             agent_http_api_key=None,
             agent_http_format="openai_chat",
-            agent_model="openclaw/main",
+            agent_model="hermes/main",
             allow_remote_agent_http=False,
             agent_command=None,
             enable_agent_command=False,
@@ -277,7 +277,7 @@ class AgentClientTests(unittest.TestCase):
         self.assertEqual(body["modalities"], ["text", "audio"])
         self.assertEqual(body["audio"]["format"], "wav")
 
-    def test_browser_demo_session_is_tagged_for_openclaw_chat(self):
+    def test_browser_demo_session_is_tagged_for_hermes_chat(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             store_path = Path(tmp_dir) / "sessions.json"
             settings = Settings(
@@ -286,8 +286,8 @@ class AgentClientTests(unittest.TestCase):
                 agent_mode="http",
                 agent_http_url=None,
                 agent_http_api_key=None,
-                agent_http_format="openclaw_cli",
-                agent_model="openclaw/main",
+                agent_http_format="hermes_cli",
+                agent_model="hermes/main",
                 allow_remote_agent_http=False,
                 agent_command=None,
                 enable_agent_command=False,
@@ -297,15 +297,15 @@ class AgentClientTests(unittest.TestCase):
                 rate_limit_per_minute=30,
                 allowed_origins=(),
                 log_sensitive_values=False,
-                openclaw_cli_agent_id="main",
-                openclaw_browser_session_id="browser-demo",
-                openclaw_browser_display_name="Browser Demo",
-                openclaw_session_store_path=str(store_path),
+                hermes_cli_agent_id="main",
+                hermes_browser_session_id="browser-demo",
+                hermes_browser_display_name="Browser Demo",
+                hermes_session_store_path=str(store_path),
             )
-            session_key = _openclaw_browser_session_key(settings, "browser-demo")
+            session_key = _hermes_browser_session_key(settings, "browser-demo")
             store_path.write_text(json.dumps({session_key: {"sessionId": "browser-demo", "updatedAt": 1}}), encoding="utf-8")
 
-            event = _tag_openclaw_browser_session(settings, "browser-demo")
+            event = _tag_hermes_browser_session(settings, "browser-demo")
 
             tagged = json.loads(store_path.read_text(encoding="utf-8"))[session_key]
             self.assertEqual(event.status, "pass")
